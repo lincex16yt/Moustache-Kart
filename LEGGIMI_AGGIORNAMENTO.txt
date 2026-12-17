@@ -1,0 +1,17 @@
+MOUSTACHE KART GP - VERSIONE ONLINE AGGIORNATA
+
+Questa versione mantiene il nome Moustache_Kart_GP_online.html.
+
+1. Estrai lo ZIP.
+2. Su GitHub, nella stessa cartella principale, sostituisci:
+   - Moustache_Kart_GP_online.html
+   - server.js
+   - package.json
+3. Se presenti, elimina le vecchie versioni index.html e online-client.js: senza farlo potresti avviare la pagina o il multiplayer precedenti.
+4. Su Render: Build Command npm install; Start Command npm start.
+5. Apri il link Render principale, non una vecchia pagina GitHub Pages; aggiorna il browser.
+6. Crea una stanza, entra con codice sul secondo browser e avvia online dall'host.
+
+Il menu online e integrato nel menu iniziale. Il riquadro fisso in basso a destra non fa parte di questa versione. In gara online i bot e le loro nametag vengono nascosti, mentre i giocatori remoti usano il modello originale.
+
+NOTA: la fisica e la sincronizzazione rimangono sperimentali. Verificata la sintassi, non una partita live completa fra due dispositivi.

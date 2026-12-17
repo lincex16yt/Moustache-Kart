@@ -1,75 +1,68 @@
 'use strict';
-const http=require('node:http');
-const fs=require('node:fs');
-const path=require('node:path');
-const crypto=require('node:crypto');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),crypto=require('node:crypto');
 const {WebSocketServer,WebSocket}=require('ws');
-const port=Number(process.env.PORT)||3000;
-const rooms=new Map();
-const root=__dirname;
+const rooms=new Map(),PORT=Number(process.env.PORT)||3000,root=__dirname;
 const server=http.createServer((req,res)=>{
- let pathname;try{pathname=new URL(req.url,'http://localhost').pathname}catch{res.writeHead(400).end();return}
- if(pathname==='/'||pathname==='/index.html'){
-  fs.readFile(path.join(root,'index.html'),'utf8',(err,html)=>{
-   if(err){res.writeHead(404).end('Carica index.html nella stessa cartella di server.js');return}
-   html=html.replace('function collide(dt){','function collide(dt){if(window.__realOnlinePlaying)return;');
-   if(!html.includes('src="/online-client.js"'))html=html.replace(/<\/body>/i,'<script src="/online-client.js"></script></body>');
-   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}).end(html);
-  });return;
- }
- if(pathname==='/online-client.js'){
-  res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'no-store'});
-  fs.createReadStream(path.join(root,'online-client.js')).on('error',()=>res.end('// client missing')).pipe(res);return;
- }
- if(pathname==='/health'){res.writeHead(200).end('ok');return}
- res.writeHead(404).end('Not found');
+ let url;try{url=new URL(req.url,'http://localhost')}catch{res.writeHead(400).end();return}
+ if(url.pathname==='/health'){res.writeHead(200).end('ok');return}
+ if(url.pathname!=='/'&&url.pathname!='/Moustache_Kart_GP_online.html'){res.writeHead(404).end('Not found');return}
+ fs.readFile(path.join(root,'Moustache_Kart_GP_online.html'),'utf8',(err,text)=>{
+  if(err){res.writeHead(404).end('Manca Moustache_Kart_GP_online.html accanto a server.js');return}
+  try{const result=text;res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(result)}
+  catch(e){console.error(e);res.writeHead(500).end('Versione index.html non compatibile: '+e.message)}
+ });
 });
 const wss=new WebSocketServer({server,path:'/ws',maxPayload:2048});
-const send=(ws,data)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))};
-function broadcast(room,data,except){for(const p of room.players.values())if(p.ws!==except)send(p.ws,data)}
-function members(room){return [...room.players.values()].map(p=>({id:p.id,name:p.name,progress:p.progress||0,ready:p.ready}))}
-function update(room){broadcast(room,{type:'members',members:members(room),host:room.host,started:room.started})}
-function leave(ws){const p=ws.player;if(!p)return;ws.player=null;const room=rooms.get(p.code);if(!room)return;room.players.delete(p.id);if(room.players.size===0){rooms.delete(p.code);return}if(room.host===p.id)room.host=room.players.keys().next().value;update(room)}
+function send(ws,m){if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(m))}
+function emit(room,m,except){for(const p of room.players.values())if(p.ws!==except)send(p.ws,m)}
+function memberList(r){return [...r.players.values()].map(p=>({id:p.id,name:p.name,progress:p.progress}))}
+function members(r){emit(r,{type:'members',members:memberList(r),host:r.host})}
+function disconnect(ws){const p=ws.player;if(!p)return;ws.player=null;const r=rooms.get(p.code);if(!r)return;r.players.delete(p.id);if(!r.players.size){rooms.delete(p.code);return}if(r.host===p.id)r.host=r.players.keys().next().value;members(r)}
 wss.on('connection',ws=>{
  let last=0;
  ws.on('message',raw=>{
   let m;try{m=JSON.parse(raw.toString())}catch{return}
   if(!m||typeof m.type!=='string')return;
   if(m.type==='create'||m.type==='join'){
-   if(ws.player)return send(ws,{type:'error',message:'Sei gia in una stanza.'});
+   if(ws.player)return send(ws,{type:'error',message:'Già collegato'});
    const name=String(m.name||'Giocatore').replace(/[<>\x00-\x1f]/g,'').trim().slice(0,16)||'Giocatore';
-   let code,room;
+   let code,r;
    if(m.type==='create'){
     do{code=crypto.randomBytes(3).toString('hex').toUpperCase()}while(rooms.has(code));
-    room={players:new Map(),host:null,started:false};rooms.set(code,room);
+    r={host:null,live:false,players:new Map(),cooldown:new Map()};rooms.set(code,r);
    }else{
-    code=String(m.code||'').toUpperCase();room=rooms.get(code);
-    if(!/^[A-F0-9]{6}$/.test(code)||!room)return send(ws,{type:'error',message:'Codice stanza non valido.'});
-    if(room.started)return send(ws,{type:'error',message:'Gara gia iniziata.'});
-    if(room.players.size>=6)return send(ws,{type:'error',message:'Stanza piena (6 giocatori).'});
+    code=String(m.code||'').toUpperCase();r=rooms.get(code);
+    if(!/^[A-F0-9]{6}$/.test(code)||!r)return send(ws,{type:'error',message:'Stanza inesistente'});
+    if(r.live)return send(ws,{type:'error',message:'Gara già iniziata'});
+    if(r.players.size>=6)return send(ws,{type:'error',message:'Stanza piena'});
    }
-   const id=crypto.randomUUID(),p={id,code,name,ws,ready:true,progress:0};ws.player=p;room.players.set(id,p);
-   if(!room.host)room.host=id;
-   send(ws,{type:'joined',id,code,host:room.host,players:members(room)});update(room);return;
+   const id=crypto.randomUUID();const p={id,code,ws,name,progress:0,pos:null};ws.player=p;r.players.set(id,p);if(!r.host)r.host=id;
+   send(ws,{type:'joined',id,code,host:r.host,players:memberList(r)});members(r);return;
   }
-  const p=ws.player;if(!p)return;const room=rooms.get(p.code);if(!room)return;
-  if(m.type==='start'){
-   if(p.id!==room.host||room.players.size<2||room.started)return;
-   room.started=true;broadcast(room,{type:'start',at:Date.now()});update(room);return;
+  const p=ws.player;if(!p)return;const r=rooms.get(p.code);if(!r)return;
+  if(m.type==='start'){if(r.host!==p.id||r.live||r.players.size<2)return;r.live=true;emit(r,{type:'start'});return}
+  if(m.type==='state'&&r.live){
+   const now=Date.now();if(now-last<45)return;last=now;
+   const q=m.pos;if(!q||['x','z','h','v'].some(k=>typeof q[k]!=='number'||!Number.isFinite(q[k])))return;
+   if(Math.abs(q.x)>250||Math.abs(q.z)>250||Math.abs(q.h)>10000||Math.abs(q.v)>100)return;
+   p.pos={x:q.x,z:q.z,h:q.h,v:q.v};p.progress=Number.isFinite(m.progress)?Math.max(0,Math.min(3,m.progress)):0;
+   emit(r,{type:'state',id:p.id,pos:p.pos,progress:p.progress},ws);
+   for(const other of r.players.values()){
+    if(other===p||!other.pos)continue;
+    const dx=p.pos.x-other.pos.x,dz=p.pos.z-other.pos.z,d=Math.hypot(dx,dz);
+    if(d<1.3 && d>.01){
+     const pair=[p.id,other.id].sort().join(':'),lastHit=r.cooldown.get(pair)||0;
+     if(now-lastHit<900)continue;r.cooldown.set(pair,now);
+     send(p.ws,{type:'impact',id:p.id,dx:dx/d,dz:dz/d});
+     send(other.ws,{type:'impact',id:other.id,dx:-dx/d,dz:-dz/d});
+    }
+   }
+   return;
   }
-  if(m.type==='state'&&room.started){
-   if(Date.now()-last<45)return;last=Date.now();
-   const q=m.pos;if(!q||typeof q!=='object')return;
-   for(const key of ['x','z','h'])if(typeof q[key]!=='number'||!Number.isFinite(q[key]))return;
-   if(Math.abs(q.x)>250||Math.abs(q.z)>250||Math.abs(q.h)>10000)return;
-   let progress=Number(m.progress);if(!Number.isFinite(progress))progress=0;
-   p.progress=Math.max(0,Math.min(3,progress));
-   broadcast(room,{type:'state',id:p.id,pos:{x:q.x,z:q.z,h:q.h},progress:p.progress},ws);return;
-  }
-  if(m.type==='finish'&&room.started){p.progress=3;broadcast(room,{type:'finish',id:p.id});update(room)}
+  if(m.type==='finish'&&r.live){p.progress=3;emit(r,{type:'finish',id:p.id});members(r)}
  });
- ws.on('close',()=>leave(ws));ws.on('error',()=>leave(ws));
+ ws.on('close',()=>disconnect(ws));ws.on('error',()=>disconnect(ws));
+ ws.isAlive=true;ws.on('pong',()=>{ws.isAlive=true});
 });
-setInterval(()=>{for(const w of wss.clients){if(w.isAlive===false){w.terminate();continue}w.isAlive=false;w.ping()}},30000);
-wss.on('connection',w=>{w.isAlive=true;w.on('pong',()=>w.isAlive=true)});
-server.listen(port,'0.0.0.0',()=>console.log(`Moustache Kart Online attivo su porta ${port}`));
+setInterval(()=>{for(const ws of wss.clients){if(!ws.isAlive){ws.terminate();continue}ws.isAlive=false;ws.ping()}},30000);
+server.listen(PORT,'0.0.0.0',()=>console.log('Moustache Kart GP online, porta '+PORT));
