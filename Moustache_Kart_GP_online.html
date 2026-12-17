@@ -131,14 +131,6 @@ kbd{border:2px solid var(--ink);border-radius:5px;padding:0 6px;font:inherit}
    <button id="show-controls" type="button" class="menu-choice secondary" aria-expanded="false" aria-controls="menu-help"><span class="choice-icon">🎮</span><span class="choice-label">COME SI GIOCA<small>COMANDI E NITRO</small></span><span class="choice-arrow">❯</span></button>
   </nav>
   <div class="menu-help" id="menu-help" hidden><b>COMANDI</b><span>↑ / W accelera · ↓ / S frena</span><span>← → / A D sterza · Spazio: nitro</span><span>R riposiziona il kart · Su touch usa i pulsanti</span></div>
-  <section class="online-panel" aria-label="Multiplayer online">
-   <h2>🌐 GIOCA ONLINE <small>BETA</small></h2>
-   <div class="online-row"><label>Nome <input id="net-name" maxlength="16" value="Giocatore" autocomplete="off"></label><label>Codice stanza <input id="net-code" maxlength="6" placeholder="ABC123" autocomplete="off"></label></div>
-   <div class="online-row"><button type="button" id="net-create">CREA STANZA</button><button type="button" id="net-join">ENTRA</button></div>
-   <p id="net-status" role="status" aria-live="polite">Crea una stanza o inserisci il codice di un amico.</p>
-   <div class="online-row"><button type="button" id="net-start" hidden>🏁 AVVIA GARA (HOST)</button><button type="button" id="net-leave" hidden>ESCI DALLA STANZA</button></div>
-   <div id="net-members" aria-live="polite"></div>
-  </section>
   <div class="menu-footer">MOUSTACHE KART GP <span>★</span> PRONTO A CORRERE?</div>
  </main>
 </div><section id="results" hidden aria-label="Risultati della gara"><div class="result-panel">
@@ -337,7 +329,7 @@ function updFX(dt){for(let i=FX.length-1;i>=0;i--){const f=FX[i];f.t+=dt;const u
 for(const d of f.deb){d.v.y-=15*dt;d.m.position.addScaledVector(d.v,dt);if(d.m.position.y<.1){d.m.position.y=.1;d.v.set(0,0,0)}d.m.rotation.x+=8*dt}
 if(f.t>1.6){sc.remove(f.g);f.deb.forEach(d=>sc.remove(d.m));FX.splice(i,1)}}
 for(let i=SM.length-1;i>=0;i--){const q=SM[i];q.t+=dt;q.m.position.y+=1.6*dt;q.m.scale.setScalar(1+q.t*1.5);q.m.material.opacity=Math.max(0,.55-q.t*.55);if(q.t>1){sc.remove(q.m);q.m.material.dispose();SM.splice(i,1)}}}
-function collide(dt){const R=1.6,L=(n,t)=>n.x*t.z-n.z*t.x,ok=(x,y)=>x.stun<=0&&y.stun<=0&&x.imm<=0&&y.imm<=0;
+function collide(dt){if(window.__mkOnlineRace)return;const R=1.6,L=(n,t)=>n.x*t.z-n.z*t.x,ok=(x,y)=>x.stun<=0&&y.stun<=0&&x.imm<=0&&y.imm<=0;
 for(const a of AI){const dx=k.x-a.g.position.x,dz=k.z-a.g.position.z,d=Math.hypot(dx,dz);if(d>=R||d<1e-3||!a.tg)continue;const n={x:dx/d,z:dz/d},t=a.tg,ah=n.x*t.x+n.z*t.z,pen=R-d;
 k.x+=n.x*pen*.7;k.z+=n.z*pen*.7;kart.position.x=k.x;kart.position.z=k.z;a.lv-=L(n,t)*40*dt;
 if(started&&ok(k,a)){k.stun=1;a.stun=3;k.boost=0;a.bt=0;boom((k.x+a.g.position.x)/2,(k.z+a.g.position.z)/2,1);continue}
@@ -364,7 +356,7 @@ const rivalTags=AI.map((a,i)=>{
  const sprite=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthTest:true,depthWrite:false}));
  sprite.scale.set(2.7,.68,1);sc.add(sprite);return{a,sprite};
 });
-function updateRivalTags(){
+function updateRivalTags(){if(window.__mkOnlineRace){for(const t of rivalTags)t.sprite.visible=false;return;}
  for(const {a,sprite} of rivalTags){
   const p=a.g.position,d=Math.hypot(p.x-k.x,p.z-k.z);
   sprite.visible=go&&!fin&&d<65;
@@ -389,7 +381,7 @@ const PLAYER_GRID_U=-.019;
 }
 const mc=$('map').getContext('2d'),M=p=>[55-(p.x-20)*.8,55-(p.z+6)*.8];
 let lapT=0,best=0,lap=1,half=false,started=false,go=false,cdOn=false,cd=3,countdownShown=0,fin=false,raceT=0,RK=1,last=performance.now();
-function showResults(){
+function showResults(){if(window.__mkOnlineRace)return;
  const opponents=AI.map((a,i)=>({player:false,name:'AVVERSARIO '+(i+1),color:'#'+a.c.toString(16).padStart(6,'0'),progress:a.p}));
  const standings=[...opponents,{player:true,name:'TU · MUSTACHE',color:'#68d24a',progress:3}]
  .sort((a,b)=>b.progress-a.progress||(a.player?-1:1));
@@ -402,7 +394,7 @@ function showResults(){
 }
 function reset(){wallContact=false;$('results').hidden=true;Object.assign(k,{x:0,z:-35,h:0,v:0,st:0,roll:0,nitro:0,boost:0,stun:0,imm:0,smk:0});lap=1;half=false;lapT=0;best=0;raceT=0;started=false;go=false;fin=false;cd=3;RK=1;for(const a of AI){a.p=a.p0;a.nt=3+Math.random()*4;a.bt=0;a.nitro=0;a.lo=0;a.lv=0;a.sl=0;a.bo=0;a.stun=0;a.imm=0;a.s=0}for(const o of boxes){o.t=0;o.b.visible=true}placeAIOnGrid();placePlayerOnGrid();const m=$('msg');m.hidden=false;m.style.font='900 72px system-ui'}
 $('show-controls').addEventListener('click',()=>{const panel=$('menu-help'),btn=$('show-controls');panel.hidden=!panel.hidden;btn.setAttribute('aria-expanded',String(!panel.hidden));});
-$('play').onclick=()=>{if(online.id&&!online.starting){netStatus('Partita online: l’host avvia la gara per tutti.');return;} $('menu').hidden=true;$('msg').hidden=false;cd=3;countdownShown=0;cdOn=true;k.v=0;k.st=0;placeAIOnGrid();placePlayerOnGrid();audio()};$('retry').onclick=()=>{reset();$('play').click()};$('back-menu').onclick=()=>{reset();cdOn=false;$('msg').hidden=true;$('menu').hidden=false};addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('menu').hidden&&!$('play').disabled)$('play').click()});
+$('play').onclick=()=>{if(window.MKOnline?.id){return;} $('menu').hidden=true;$('msg').hidden=false;cd=3;countdownShown=0;cdOn=true;k.v=0;k.st=0;placeAIOnGrid();placePlayerOnGrid();audio()};$('retry').onclick=()=>{reset();$('play').click()};$('back-menu').onclick=()=>{reset();cdOn=false;$('msg').hidden=true;$('menu').hidden=false};addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('menu').hidden&&!$('play').disabled)$('play').click()});
 // Easter egg: press 2, 3, 4 in order to toggle chase camera.
 let thirdPerson=false,secretIndex=0,secretLast=0;
 addEventListener('keydown',e=>{
@@ -421,84 +413,106 @@ addEventListener('keydown',e=>{
 });
 
 // Online prototype: joining rooms and showing other real players in the world.
-const online={ws:null,id:null,code:null,host:false,members:[],peers:new Map(),lastSend:0};
-const netStatus=t=>$('net-status').textContent=t;
-const netSend=o=>{if(online.ws&&online.ws.readyState===WebSocket.OPEN)online.ws.send(JSON.stringify(o))};
-function netTag(name,color){
- const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');
- x.fillStyle='#152536';x.fillRect(8,8,496,105);x.fillStyle=color;x.fillRect(17,16,478,86);
- x.textAlign='center';x.textBaseline='middle';x.font='900 36px system-ui';
- x.strokeStyle='#152536';x.lineWidth=6;x.strokeText(name.slice(0,16),256,63);x.fillStyle='white';x.fillText(name.slice(0,16),256,63);
- const t=new T.CanvasTexture(c);return new T.Sprite(new T.SpriteMaterial({map:t,transparent:true,depthWrite:false}));
+// Inserted INSIDE the game module/script so the original Three.js scene is accessible.
+// Moustache Kart GP multiplayer 0.3, rooms and human karts only.
+(function(){
+'use strict';
+const net={socket:null,id:null,host:null,code:'',members:[],peers:new Map(),started:false,last:0,impactAt:0,done:false};
+window.MKOnline=net;
+const panel=document.createElement('section');panel.id='mk-online';
+panel.innerHTML=`<h2>🌐 GIOCA ONLINE</h2><label>Nome giocatore<input id="mk-name" maxlength="16" value="Giocatore"></label><label>Codice stanza<input id="mk-code" maxlength="6" placeholder="Codice dell'amico"></label><div class="mk-actions"><button type="button" id="mk-create">CREA STANZA</button><button type="button" id="mk-join">ENTRA</button><button type="button" id="mk-start" hidden>🏁 AVVIA ONLINE</button><button type="button" id="mk-leave" hidden>ESCI</button></div><p id="mk-state" role="status">Gioca con un amico su un altro dispositivo.</p><p id="mk-members"></p>`;
+const css=document.createElement('style');css.textContent=`
+#mk-online{box-sizing:border-box;width:min(100%,510px);padding:14px;border-radius:17px;background:rgba(13,39,66,.93);color:white;display:grid;gap:6px;text-align:left;border:2px solid #c1edff;box-shadow:0 8px 25px #091a3477;font:700 13px system-ui}
+#mk-online[hidden],#mk-online button[hidden]{display:none!important}
+#mk-online h2{font:900 20px system-ui;margin:0;color:#ffe14d}
+#mk-online label{display:block;font-size:12px}
+#mk-online input{box-sizing:border-box;display:block;width:100%;padding:8px;border-radius:7px;border:1px solid #b4dfff;background:white;color:#14213d;font:700 15px system-ui}
+#mk-online .mk-actions{display:flex;flex-wrap:wrap;gap:7px}
+#mk-online button{position:static!important;inset:auto!important;width:auto;height:auto;padding:9px;border:2px solid white;border-radius:9px;background:#ffd23f;color:#14213d;font:900 13px system-ui;cursor:pointer}
+#mk-online button:disabled{opacity:.45}#mk-online p{margin:0;line-height:1.4;font-size:12px;color:#e7f6ff}
+#menu:has(#mk-online){overflow:auto!important}#menu .menu-content:has(#mk-online){justify-content:flex-start!important;padding-block:16px}
+`;document.head.append(css);
+const $n=id=>document.getElementById(id),notice=t=>$n('mk-state').textContent=t;
+const menu=$n('menu');if(menu){const content=menu.querySelector('.menu-content')||menu;const footer=content.querySelector('.menu-footer');if(footer)content.insertBefore(panel,footer);else content.append(panel)}
+else {console.error('Menu del gioco non trovato');return}
+function send(o){if(net.socket?.readyState===WebSocket.OPEN)net.socket.send(JSON.stringify(o))}
+function label(name,color){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');x.fillStyle='#152536';x.fillRect(7,8,498,108);x.fillStyle=color;x.fillRect(16,17,480,90);x.font='900 40px system-ui';x.textAlign='center';x.textBaseline='middle';x.lineWidth=6;x.strokeStyle='#152536';x.strokeText(name,256,64);x.fillStyle='#fff';x.fillText(name,256,64);return new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false,depthTest:true}))}
+function makePeer(p,i){if(net.peers.has(p.id)||!ready)return;
+ // Clone the SAME kart and driver model as the original rivals. No substitute cardboard kart.
+ const source=AI[0]?.g;
+ if(!source)return;
+ const g=T.SkeletonUtils?.clone?T.SkeletonUtils.clone(source):source.clone(true);
+ g.visible=true;g.position.set(0,-500,0);
+ // The player specific name is shown above the real player's kart only.
+ const colors=['#ffca2d','#6ee96a','#29cbed','#f876bd','#ab8afe','#ff9742'];
+ const tag=label(p.name,colors[i%colors.length]);tag.position.set(0,2.4,0);tag.scale.set(2.6,.65,1);g.add(tag);
+ sc.add(g);net.peers.set(p.id,{g,target:null,lastSeen:performance.now()});
 }
-function addPeer(id,name,index){
- if(online.peers.has(id))return;
- const colors=[0x00d6fa,0xf9bd41,0xfa62b1,0x8ded4b,0xa48aff,0xff6969];const color=colors[index%colors.length];
- const g=new T.Group();
- const body=new T.Mesh(new T.BoxGeometry(1.05,.44,1.65),mat(color));body.position.y=.46;g.add(body);
- const seat=new T.Mesh(new T.BoxGeometry(.65,.45,.52),mat(0x343f52));seat.position.set(0,.8,-.2);g.add(seat);
- const head=new T.Mesh(new T.SphereGeometry(.28,12,10),mat(0xffc18a));head.position.set(0,1.18,-.25);g.add(head);
- for(const x of[-.62,.62])for(const z of[-.55,.55]){const w=new T.Mesh(new T.CylinderGeometry(.28,.28,.22,12),mat(0x202736));w.rotation.z=Math.PI/2;w.position.set(x,.3,z);g.add(w)}
- const tag=netTag(name,'#'+color.toString(16).padStart(6,'0'));tag.position.y=2.35;tag.scale.set(2.6,.65,1);g.add(tag);
- g.position.set(0,-1000,0);sc.add(g);online.peers.set(id,{g,target:null});
+function members(m){net.members=m.members||m.players||[];if(m.host)net.host=m.host;
+ const valid=new Set(net.members.map(p=>p.id));for(const [id,v] of net.peers)if(!valid.has(id)){sc.remove(v.g);net.peers.delete(id)}
+ net.members.forEach((p,i)=>{if(p.id!==net.id)makePeer(p,i)});
+ $n('mk-members').textContent=net.members.map(p=>p.name+(p.id===net.id?' (tu)':'')).join(' · ');
+ $n('mk-start').hidden=net.host!==net.id||net.started;
+ $n('mk-start').disabled=net.members.length<2;
 }
-function netMembers(list){
- online.members=list;const peers=new Set(list.filter(v=>v.id!==online.id).map(v=>v.id));
- for(const [id,v] of online.peers)if(!peers.has(id)){sc.remove(v.g);online.peers.delete(id)}
- list.forEach((v,i)=>{if(v.id!==online.id)addPeer(v.id,v.name,i)});
- $('net-members').textContent='Nella stanza: '+list.map(v=>v.name+(v.id===online.id?' (tu)':'')).join(' · ');
- $('net-start').hidden=!online.host;
- $('net-start').disabled=list.length<2;
-}
-function netDisconnect(message){
- if(online.ws){const w=online.ws;online.ws=null;w.onclose=null;w.close()}
- for(const v of online.peers.values())sc.remove(v.g);online.peers.clear();online.id=null;online.code=null;online.host=false;online.members=[];
- $('net-start').hidden=true;$('net-leave').hidden=true;$('net-members').textContent='';
- netStatus(message||'Disconnesso.');
-}
-function netConnect(type){
- if(online.ws)return netStatus('Sei già collegato. Prima esci dalla stanza.');
- const name=($('net-name').value.trim()||'Giocatore').slice(0,16);
- const code=$('net-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
- if(type==='join'&&code.length!==6)return netStatus('Inserisci il codice stanza di 6 caratteri.');
- netStatus('Connessione al server…');
- // When served locally, share the hosting server. HTTPS hosting requires wss.
- const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws';
- const w=new WebSocket(url);online.ws=w;
- w.onopen=()=>netSend({type,name,code});
- w.onmessage=e=>{let msg;try{msg=JSON.parse(e.data)}catch{return}
-  if(msg.type==='error'){netStatus(msg.message);if(!online.id)netDisconnect(msg.message)}
-  if(msg.type==='joined'){
-   online.id=msg.id;online.code=msg.code;online.host=msg.host;$('net-code').value=msg.code;
-   $('net-leave').hidden=false;netStatus('Stanza '+msg.code+' · condividi questo codice con un amico.');netMembers(msg.members);
-  }
-  if(msg.type==='members')netMembers(msg.members);
-  if(msg.type==='role'){online.host=msg.host;$('net-start').hidden=!online.host;}
-  if(msg.type==='state'&&msg.id!==online.id){const q=online.peers.get(msg.id);if(q)q.target=msg.pos}
-  if(msg.type==='start'){
-   netStatus('Gara online avviata!');
-   if(!ready){netStatus('Caricamento kart ancora in corso: riprova.');return}
-   if(!$('menu').hidden){online.starting=true;$('play').click();online.starting=false;}
-  }
+function leave(message){const w=net.socket;net.socket=null;if(w){w.onclose=null;w.close()}for(const v of net.peers.values())sc.remove(v.g);net.peers.clear();net.id=null;net.host=null;net.started=false;window.__mkOnlineRace=false;
+ $n('mk-start').hidden=true;$n('mk-leave').hidden=true;$n('mk-members').textContent='';notice(message||'Disconnesso.');}
+function join(type){if(net.socket)return notice('Esci dalla stanza attuale prima.');
+ const name=($n('mk-name').value.trim()||'Giocatore').slice(0,16),code=$n('mk-code').value.trim().toUpperCase();if(type==='join'&&!/^[A-F0-9]{6}$/.test(code))return notice('Inserisci il codice di 6 caratteri.');
+ if(location.protocol==='file:')return notice('Apri il gioco usando il link Render.');
+ notice('Connessione al server…');const w=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');net.socket=w;
+ w.onopen=()=>send({type,name,code});
+ w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+  if(m.type==='error'){notice(m.message);if(!net.id)leave(m.message)}
+  if(m.type==='joined'){net.id=m.id;net.host=m.host;net.code=m.code;$n('mk-code').value=m.code;$n('mk-leave').hidden=false;members(m);notice('Stanza '+m.code+' creata. Condividi il codice!')}
+  if(m.type==='members')members(m);
+  if(m.type==='start')startOnline();
+  if(m.type==='state'){const p=net.peers.get(m.id);if(p){p.target=m.pos;p.lastSeen=performance.now()}const player=net.members.find(x=>x.id===m.id);if(player)player.progress=m.progress||0}
+  if(m.type==='impact')impact(m);
+  if(m.type==='finish')notice('Un giocatore ha tagliato il traguardo!');
  };
- w.onclose=()=>{if(online.ws===w)netDisconnect('Connessione interrotta. Controlla il server.');};
- w.onerror=()=>netStatus('Errore di connessione al server.');
+ w.onerror=()=>notice('Errore rete. Verifica Render.');w.onclose=()=>{if(net.socket===w)leave('Connessione persa.')} ;
 }
-$('net-create').addEventListener('click',()=>netConnect('create'));
-$('net-join').addEventListener('click',()=>netConnect('join'));
-$('net-start').addEventListener('click',()=>{if(online.host&&ready)netSend({type:'start'});else netStatus('Il kart non è ancora pronto.');});
-$('net-leave').addEventListener('click',()=>netDisconnect('Hai lasciato la stanza.'));
-function netFrame(now,dt){
- if(online.id&&online.ws&&online.ws.readyState===WebSocket.OPEN&&go&&!fin&&now-online.lastSend>50){
-  online.lastSend=now;netSend({type:'state',pos:{x:k.x,z:k.z,h:k.h,v:k.v}});
+$n('mk-create').onclick=()=>join('create');$n('mk-join').onclick=()=>join('join');$n('mk-leave').onclick=()=>leave('Hai lasciato la stanza.');$n('mk-start').onclick=()=>{if(net.host===net.id&&net.members.length>=2)send({type:'start'})};
+// Online-only control: the race starts for everyone without using the offline menu button handler twice.
+function startOnline(){if(net.started)return;
+ if(!ready){notice('Il kart non è ancora caricato, ricarica la pagina.');return}
+ net.started=true;net.done=false;window.__mkOnlineRace=true;
+ // Start the original game once. AI simulation is disabled by server-side patching.
+ menu.hidden=true;const msg=$n('msg');if(msg)msg.hidden=true;
+ started=false;go=false;fin=false;cdOn=true;cd=3;countdownShown=0;
+ k.v=0;k.st=0;lap=1;half=false;lapT=0;raceT=0;placePlayerOnGrid();audio();
+ for(const a of AI){a.g.visible=false;a.tg=null;a.v=0}
+ for(const tag of rivalTags)tag.sprite.visible=false;
+ notice('GARA ONLINE');
+}
+function impact(packet){if(!net.started||packet.id!==net.id)return;
+ // Server decides when two players touch. Short capped bounce and knockback at the true contact point.
+ const dx=packet.dx,dz=packet.dz;
+ if(!Number.isFinite(dx)||!Number.isFinite(dz))return;
+ k.x+=dx*.18;k.z+=dz*.18;k.v*=.58;k.boost=0;
+ if(typeof boom==='function')boom(k.x,k.z,true);
+}
+let last=performance.now();function frame(now){requestAnimationFrame(frame);if(ready)net.members.forEach((p,i)=>{if(p.id!==net.id)makePeer(p,i)});const dt=Math.min(.06,(now-last)/1000);last=now;
+ if(net.started){
+ // Hide bot bodies and tags even if the original animation loop tries to re-enable them.
+ for(const a of AI){a.g.visible=false;a.tg=null}for(const tag of rivalTags)tag.sprite.visible=false;
+ if(net.socket?.readyState===1&&now-net.last>55){net.last=now;
+  const r=roadProjection(k.x,k.z);const progress=Math.max(0,Math.min(3,lap-1+r.index/N));
+  send({type:'state',pos:{x:k.x,z:k.z,h:k.h,v:k.v},progress});
+  if(fin&&!net.done){net.done=true;send({type:'finish'})}
  }
- for(const q of online.peers.values())if(q.target){
-  const p=q.target;const f=Math.min(1,dt*12);
-  if(q.g.position.y< -100)q.g.position.set(p.x,0,p.z);
-  else{q.g.position.x+=(p.x-q.g.position.x)*f;q.g.position.z+=(p.z-q.g.position.z)*f}
-  q.g.rotation.y+=Math.atan2(Math.sin(p.h-q.g.rotation.y),Math.cos(p.h-q.g.rotation.y))*f;
+ }
+ for(const p of net.peers.values())if(p.target){const a=p.target,f=Math.min(1,dt*12);
+  // Use the game height for world grounding rather than a floating avatar.
+  const y=typeof Hf==='function'?Hf(a.x,a.z,0):0;
+  if(p.g.position.y<-100)p.g.position.set(a.x,y,a.z);
+  else{p.g.position.x+=(a.x-p.g.position.x)*f;p.g.position.z+=(a.z-p.g.position.z)*f;p.g.position.y+=(y-p.g.position.y)*f}
+  p.g.rotation.y+=Math.atan2(Math.sin(a.h-p.g.rotation.y),Math.cos(a.h-p.g.rotation.y))*f;
  }
 }
+requestAnimationFrame(frame);
+})();
 
 const qa=new T.Quaternion(),qb=new T.Quaternion();
 const fmt=t=>(t/60|0)+':'+(t%60).toFixed(2).padStart(5,'0');
@@ -535,11 +549,12 @@ for(const c of cones){const p=c.m.position;if(Math.hypot(p.x-k.x,p.z-k.z)<1&&p.y
 if(c.t>0){c.t-=dt;if(p.y>.15){c.v.y-=15*dt;p.addScaledVector(c.v,dt);c.m.rotation.x+=6*dt}else p.y=.15;if(c.t<=0){p.copy(c.home).setY(.3);c.m.rotation.x=0}}}
 if(started&&!fin){lapT+=dt;raceT+=dt}
 {let u=near/N;if(!half&&lap==1&&u>.9)u-=1;const pp=lap-1+u;RK=1;
-for(const a of AI){let sp=0;if(started&&!fin){a.imm-=dt;a.lo+=a.lv*dt;a.lv+=(-a.lo*3-a.lv*2)*dt;if(a.stun>0){a.stun-=dt;if(a.stun<=0)a.imm=1.5;a.bt=0;a.s=0;a.smk-=dt;if(a.smk<0){a.smk=.12;smoke(a.g.position.x,a.g.position.z)}}else{a.nt-=dt;if(a.nt<0&&a.nitro>0&&a.bt<=0){a.nitro--;a.bt=2.5;a.nt=2+Math.random()*5}a.bt-=dt;a.sl-=dt;a.bo-=dt;const tv=a.v*(a.sl>0?.55:1)+(a.bo>0?4:0)+(a.bt>0?12:0);a.s+=Math.max(-25*dt,Math.min((a.bt>0?20:8)*dt,tv-a.s));sp=a.s;a.p+=sp*dt/PL}}a.roll+=sp*dt/.25;for(const[wo,wb]of a.wb||[])wo.quaternion.copy(wb.r).multiply(qb.setFromAxisAngle(wb.lat,a.roll%6.283));const w=((a.p%1)+1)%1,q=path.getPointAt(w),tg=path.getTangentAt(w),o=!started||fin?a.o:Math.max(-3.9,Math.min(3.9,a.o+Math.sin(now*.001+a.ph)*.8+a.lo));
+for(const a of (window.__mkOnlineRace?[]:AI)){let sp=0;if(started&&!fin){a.imm-=dt;a.lo+=a.lv*dt;a.lv+=(-a.lo*3-a.lv*2)*dt;if(a.stun>0){a.stun-=dt;if(a.stun<=0)a.imm=1.5;a.bt=0;a.s=0;a.smk-=dt;if(a.smk<0){a.smk=.12;smoke(a.g.position.x,a.g.position.z)}}else{a.nt-=dt;if(a.nt<0&&a.nitro>0&&a.bt<=0){a.nitro--;a.bt=2.5;a.nt=2+Math.random()*5}a.bt-=dt;a.sl-=dt;a.bo-=dt;const tv=a.v*(a.sl>0?.55:1)+(a.bo>0?4:0)+(a.bt>0?12:0);a.s+=Math.max(-25*dt,Math.min((a.bt>0?20:8)*dt,tv-a.s));sp=a.s;a.p+=sp*dt/PL}}a.roll+=sp*dt/.25;for(const[wo,wb]of a.wb||[])wo.quaternion.copy(wb.r).multiply(qb.setFromAxisAngle(wb.lat,a.roll%6.283));const w=((a.p%1)+1)%1,q=path.getPointAt(w),tg=path.getTangentAt(w),o=!started||fin?a.o:Math.max(-3.9,Math.min(3.9,a.o+Math.sin(now*.001+a.ph)*.8+a.lo));
 a.g.position.set(q.x+tg.z*o,0,q.z-tg.x*o);a.g.rotation.y=Math.atan2(tg.x,tg.z);a.g.rotation.z=a.stun>0?Math.sin(now*.04)*.06:0;if(a.p>pp)RK++;
 a.tg=tg}
 if(started&&!fin)collide(dt);updFX(dt);
-if(!fin)$('pos').innerHTML=RK+'<span class="ordinal">°</span><small>/'+(AI.length+1)+'</small>'}
+if(window.__mkOnlineRace)RK=1+window.MKOnline.members.filter(p=>p.id!==window.MKOnline.id&&p.progress>((lap-1)+near/N)).length;
+if(!fin)$('pos').innerHTML=RK+'<span class="ordinal">°</span><small>/'+(window.__mkOnlineRace?window.MKOnline.members.length:AI.length+1)+'</small>'}
 if(near>N*.45&&near<N*.55)half=true;
 if(half&&near<N*.05){half=false;if(!best||lapT<best)best=lapT;lapT=0;lap++;if(lap>3&&!fin){
 // Finish-line scoring: at the crossing the player's progress is exactly 3.0 laps,
@@ -556,7 +571,7 @@ const smooth=Math.min(1,dt*7);
 cam.position.lerp(new T.Vector3(chaseX,chaseY,chaseZ),smooth);
 cam.rotation.x+=( (thirdPerson?-.27:-.38)-cam.rotation.x)*smooth;
 if(shk>0){shk-=dt;const q=shk*.15;cam.position.x+=(Math.random()-.5)*q;cam.position.y+=(Math.random()-.5)*q;}
-netFrame(now,dt);updateRivalTags();ren.render(sc,cam)}
+updateRivalTags();ren.render(sc,cam)}
 requestAnimationFrame(loop);
 let au=null;
 function audio(){if(au){au.c.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),g=c.createGain(),f=c.createBiquadFilter();f.type='lowpass';g.gain.value=0;f.connect(g);g.connect(c.destination);
