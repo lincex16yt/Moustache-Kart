@@ -1,1 +1,1 @@
-{"name":"moustache-kart-gp-multiplayer","private":true,"version":"0.3.0","scripts":{"start":"node server.js"},"dependencies":{"ws":"^8.18.0"},"engines":{"node":">=20"}}
+{"name":"moustache-kart-gp-multiplayer","private":true,"version":"0.4.0","scripts":{"start":"node server.js"},"dependencies":{"ws":"^8.18.0"},"engines":{"node":">=20"}}
